@@ -1,166 +1,164 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Flashcards</title>
-    <script src="https://telegram.org"></script>
-    <style>
-        :root {
-            --bg-color: var(--tg-theme-bg-color, #18222d);
-            --card-bg: var(--tg-theme-secondary-bg-color, #232e3c);
-            --text-color: var(--tg-theme-text-color, #ffffff);
-            --hint-color: var(--tg-theme-hint-color, #708499);
-            --btn-color: var(--tg-theme-button-color, #5288c1);
-        }
-        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-        body {
-            margin: 0; padding: 16px;
-            background-color: var(--bg-color); color: var(--text-color);
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
-        }
-        .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
-        .progress-container { flex: 1; height: 8px; background: var(--card-bg); border-radius: 4px; overflow: hidden; }
-        .progress-bar { height: 100%; background: var(--btn-color); width: 0%; transition: width 0.3s ease; }
-        .counter { font-size: 16px; font-weight: 600; color: var(--hint-color); white-space: nowrap; }
-        .mode-btn {
-            background: var(--card-bg); color: var(--btn-color);
-            border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 10px;
-            padding: 6px 12px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
-        }
-        .scene { flex: 1; perspective: 1200px; display: flex; align-items: center; justify-content: center; position: relative; }
-        .card-wrapper { width: 100%; height: 75%; max-height: 520px; position: relative; touch-action: none; cursor: pointer; }
-        .card-inner {
-            width: 100%; height: 100%; position: relative;
-            transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        .card-inner.is-flipped { transform: rotateY(180deg); }
-        .card-face {
-            position: absolute; width: 100%; height: 100%;
-            backface-visibility: hidden; -webkit-backface-visibility: hidden;
-            background: var(--card-bg); border-radius: 24px; padding: 28px;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-        }
-        .card-face.back { transform: rotateY(180deg); }
-        .lang-tag { position: absolute; top: 20px; font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--hint-color); text-transform: uppercase; }
-        .word { font-size: 36px; font-weight: 700; line-height: 1.2; margin-bottom: 12px; word-break: break-word; }
-        .transcription { font-size: 20px; color: var(--hint-color); margin-bottom: 16px; }
-        .example { font-size: 18px; line-height: 1.4; color: var(--text-color); opacity: 0.85; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(128, 128, 128, 0.2); }
-        .tap-hint { position: absolute; bottom: 20px; font-size: 14px; color: var(--hint-color); }
-        .swipe-badge { position: absolute; top: 24px; padding: 6px 14px; border-radius: 12px; font-size: 18px; font-weight: 700; opacity: 0; pointer-events: none; text-transform: uppercase; z-index: 10; }
-        .badge-know { left: 24px; color: #2ecc71; border: 2px solid #2ecc71; background: rgba(46, 204, 113, 0.1); }
-        .badge-repeat { right: 24px; color: #e74c3c; border: 2px solid #e74c3c; background: rgba(231, 76, 60, 0.1); }
-        .controls { display: flex; gap: 16px; padding-top: 16px; padding-bottom: 8px; }
-        .btn { flex: 1; padding: 16px; border: none; border-radius: 16px; font-size: 18px; font-weight: 600; cursor: pointer; }
-        .btn:active { transform: scale(0.96); }
-        .btn-repeat { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
-        .btn-know { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
-        .empty-state { text-align: center; display: none; }
-        .empty-state h2 { font-size: 28px; margin-bottom: 12px; }
-        .empty-state p { font-size: 18px; color: var(--hint-color); }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Flashcards</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+  --bg: var(--tg-theme-bg-color, #18222d);
+  --card: var(--tg-theme-secondary-bg-color, #232e3c);
+  --txt: var(--tg-theme-text-color, #ffffff);
+  --hint: var(--tg-theme-hint-color, #708499);
+  --btn: var(--tg-theme-button-color, #5288c1);
+}
+* { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--txt); font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+.p-box { flex: 1; height: 8px; background: var(--card); border-radius: 4px; overflow: hidden; }
+.p-bar { height: 100%; background: var(--btn); width: 0%; transition: width 0.3s; }
+.cnt { font-size: 16px; font-weight: 600; color: var(--hint); }
+.m-btn { background: var(--card); color: var(--btn); border: 1px solid rgba(128,128,128,0.25); border-radius: 10px; padding: 6px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.scene { flex: 1; perspective: 1200px; display: flex; align-items: center; justify-content: center; position: relative; }
+.wrap { width: 100%; height: 75%; max-height: 520px; position: relative; touch-action: none; cursor: pointer; }
+.inner { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+.inner.flip { transform: rotateY(180deg); }
+.face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--card); border-radius: 24px; padding: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+.face.back { transform: rotateY(180deg); }
+.tag { position: absolute; top: 20px; font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--hint); text-transform: uppercase; }
+.word { font-size: 36px; font-weight: 700; line-height: 1.2; margin-bottom: 12px; word-break: break-word; }
+.ex { font-size: 18px; line-height: 1.4; opacity: 0.85; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(128,128,128,0.2); }
+.hint { position: absolute; bottom: 20px; font-size: 14px; color: var(--hint); }
+.badge { position: absolute; top: 24px; padding: 6px 14px; border-radius: 12px; font-size: 18px; font-weight: 700; opacity: 0; pointer-events: none; text-transform: uppercase; z-index: 10; }
+.b-ok { left: 24px; color: #2ecc71; border: 2px solid #2ecc71; background: rgba(46,204,113,0.1); }
+.b-no { right: 24px; color: #e74c3c; border: 2px solid #e74c3c; background: rgba(231,76,60,0.1); }
+.ctrls { display: flex; gap: 16px; padding: 16px 0 8px; }
+.btn { flex: 1; padding: 16px; border: none; border-radius: 16px; font-size: 18px; font-weight: 600; cursor: pointer; }
+.btn-no { background: rgba(231,76,60,0.15); color: #e74c3c; }
+.btn-ok { background: rgba(46,204,113,0.15); color: #2ecc71; }
+.done { text-align: center; display: none; }
+</style>
 </head>
 <body>
-    <div class="header">
-        <button class="mode-btn" id="modeBtn" onclick="toggleDirection()">EN → RU</button>
-        <div class="progress-container"><div class="progress-bar" id="progressBar"></div></div>
-        <div class="counter" id="counter">1 / 1</div>
+<div class="header">
+  <button class="m-btn" id="mBtn" onclick="toggleDir()">EN → RU</button>
+  <div class="p-box"><div class="p-bar" id="pBar"></div></div>
+  <div class="cnt" id="cnt">1 / 1</div>
+</div>
+<div class="scene">
+  <div class="wrap" id="wrap">
+    <div class="badge b-ok" id="bOk">Знаю</div>
+    <div class="badge b-no" id="bNo">Повторить</div>
+    <div class="inner" id="inner">
+      <div class="face front">
+        <div class="tag" id="fTag">EN</div>
+        <div class="word" id="fWord">...</div>
+        <div class="hint">Нажмите, чтобы перевернуть</div>
+      </div>
+      <div class="face back">
+        <div class="tag" id="bTag">RU</div>
+        <div class="word" id="bWord"></div>
+        <div class="ex" id="bEx"></div>
+        <div class="hint">Нажмите еще раз, чтобы вернуть</div>
+      </div>
     </div>
+  </div>
+  <div class="done" id="done"><h2>Готово!</h2><p id="sTxt"></p></div>
+</div>
+<div class="ctrls" id="ctrls">
+  <button class="btn btn-no" onclick="ans(false)">← Повторить</button>
+  <button class="btn btn-ok" onclick="ans(true)">Знаю →</button>
+</div>
+<script>
+const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+if (tg) { tg.expand(); tg.ready(); }
 
-    <div class="scene">
-        <div class="card-wrapper" id="cardWrapper">
-            <div class="swipe-badge badge-know" id="badgeKnow">Знаю</div>
-            <div class="swipe-badge badge-repeat" id="badgeRepeat">Повторить</div>
-            <div class="card-inner" id="cardInner">
-                <div class="card-face front">
-                    <div class="lang-tag" id="frontLang">EN</div>
-                    <div class="word" id="frontWord">Загрузка...</div>
-                    <div class="transcription" id="frontTrans"></div>
-                    <div class="tap-hint">Нажмите, чтобы перевернуть</div>
-                </div>
-                <div class="card-face back">
-                    <div class="lang-tag" id="backLang">RU</div>
-                    <div class="word" id="backWord"></div>
-                    <div class="transcription" id="backTrans" style="display: none;"></div>
-                    <div class="example" id="backExample"></div>
-                    <div class="tap-hint">Нажмите еще раз, чтобы вернуть</div>
-                </div>
-            </div>
-        </div>
-        <div class="empty-state" id="emptyState">
-            <h2>Тренировка завершена!</h2>
-            <p id="statsText">Вы повторили все карточки.</p>
-        </div>
-    </div>
+function decodeB64(b) {
+  const c = b.replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
+  const bin = atob(c);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(arr);
+}
 
-    <div class="controls" id="controls">
-        <button class="btn btn-repeat" onclick="handleAnswer(false)">← Повторить</button>
-        <button class="btn btn-know" onclick="handleAnswer(true)">Знаю →</button>
-    </div>
+function loadCards() {
+  const raw = (location.hash ? location.hash.slice(1) : "") || (location.search ? location.search.slice(1) : "");
+  const d = new URLSearchParams(raw).get("data");
+  if (d) {
+    try {
+      const p = JSON.parse(decodeB64(d));
+      if (Array.isArray(p) && p.length) return p;
+    } catch (e) {}
+  }
+  return [{ id: "t1", word: "Substantial", translation: "Существенный", example: "Тест" }];
+}
 
-    <script>
-        const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-        if (tg) { tg.expand(); tg.ready(); }
+const cards = loadCards();
+let idx = 0, flipped = false, ruFirst = false, res = [];
+const wrap = document.getElementById("wrap"), inner = document.getElementById("inner");
 
-        function decodeBase64Utf8(b64) {
-            const clean = b64.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
-            const binStr = atob(clean);
-            const bytes = new Uint8Array(binStr.length);
-            for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-            return new TextDecoder('utf-8').decode(bytes);
-        }
+function fill(it) {
+  document.getElementById("fTag").textContent = ruFirst ? "РУССКИЙ" : "ENGLISH";
+  document.getElementById("fWord").textContent = ruFirst ? it.translation : it.word;
+  document.getElementById("bTag").textContent = ruFirst ? "ENGLISH" : "ПЕРЕВОД";
+  document.getElementById("bWord").textContent = ruFirst ? it.word : it.translation;
+  document.getElementById("bEx").textContent = it.example || "";
+}
 
-        function getCardsFromUrl() {
-            const hashStr = window.location.hash ? window.location.hash.substring(1) : '';
-            const searchStr = window.location.search ? window.location.search.substring(1) : '';
-            const rawParams = hashStr || searchStr;
-            const params = new URLSearchParams(rawParams);
-            const encodedData = params.get('data');
-            if (encodedData) {
-                try {
-                    const jsonStr = decodeBase64Utf8(encodedData);
-                    const parsed = JSON.parse(jsonStr);
-                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-                } catch (e) {
-                    console.error("Ошибка чтения данных:", e);
-                }
-            }
-            return [
-                { id: "test1", word: "Substantial", trans: "[səbˈstænʃl]", translation: "Существенный, значительный", example: "Тестовая карточка" },
-                { id: "test2", word: "Inevitable", trans: "[ɪnˈevɪtəbl]", translation: "Неизбежный", example: "Тестовая карточка" }
-            ];
-        }
+function toggleDir() {
+  ruFirst = !ruFirst;
+  document.getElementById("mBtn").textContent = ruFirst ? "RU → EN" : "EN → RU";
+  flipped = false; inner.classList.remove("flip");
+  if (idx < cards.length) fill(cards[idx]);
+}
 
-        const cards = getCardsFromUrl();
-        let currentIndex = 0;
-        let isFlipped = false;
-        let isRuFirst = false;
-        let results = [];
+function render() {
+  if (idx >= cards.length) {
+    document.getElementById("pBar").style.width = "100%";
+    wrap.style.display = "none"; document.getElementById("ctrls").style.display = "none";
+    document.getElementById("done").style.display = "block";
+    document.getElementById("sTxt").textContent = "Изучено: " + res.filter(r => r.known).length + " из " + cards.length;
+    if (tg) tg.sendData(JSON.stringify(res));
+    return;
+  }
+  flipped = false; inner.classList.remove("flip");
+  wrap.style.transition = "none"; wrap.style.transform = "translateX(0) rotate(0)"; wrap.style.opacity = "1";
+  fill(cards[idx]);
+  document.getElementById("cnt").textContent = (idx + 1) + " / " + cards.length;
+  document.getElementById("pBar").style.width = (idx / cards.length * 100) + "%";
+}
 
-        const cardWrapper = document.getElementById('cardWrapper');
-        const cardInner = document.getElementById('cardInner');
-        const progressBar = document.getElementById('progressBar');
-        const counterEl = document.getElementById('counter');
+let sx = 0, cx = 0, drag = false, moved = false;
+wrap.addEventListener("pointerdown", e => { sx = e.clientX; cx = 0; drag = true; moved = false; wrap.style.transition = "none"; });
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  cx = e.clientX - sx;
+  if (Math.abs(cx) > 8) moved = true;
+  wrap.style.transform = `translateX(${cx}px) rotate(${cx * 0.05}deg)`;
+  const op = Math.min(Math.abs(cx) / 100, 1);
+  document.getElementById("bOk").style.opacity = cx > 0 ? op : 0;
+  document.getElementById("bNo").style.opacity = cx < 0 ? op : 0;
+});
+window.addEventListener("pointerup", () => {
+  if (!drag) return;
+  drag = false;
+  document.getElementById("bOk").style.opacity = 0; document.getElementById("bNo").style.opacity = 0;
+  if (!moved) { flipped = !flipped; inner.classList.toggle("flip", flipped); return; }
+  if (cx > 100) ans(true);
+  else if (cx < -100) ans(false);
+  else { wrap.style.transition = "transform 0.3s"; wrap.style.transform = "translateX(0) rotate(0)"; }
+});
 
-        function fillCardContent(item) {
-            if (!isRuFirst) {
-                document.getElementById('frontLang').textContent = 'ENGLISH';
-                document.getElementById('frontWord').textContent = item.word || '';
-                document.getElementById('frontTrans').textContent = item.trans || '';
-                document.getElementById('frontTrans').style.display = item.trans ? 'block' : 'none';
-                document.getElementById('backLang').textContent = 'ПЕРЕВОД';
-                document.getElementById('backWord').textContent = item.translation || '';
-                document.getElementById('backTrans').style.display = 'none';
-                document.getElementById('backExample').textContent = item.example || '';
-                document.getElementById('backExample').style.display = item.example ? 'block' : 'none';
-            } else {
-                document.getElementById('frontLang').textContent = 'РУССКИЙ';
-                document.getElementById('frontWord').textContent = item.translation || '';
-                document.getElementById('frontTrans').style.display = 'none';
-                document.getElementById('backLang').textContent = 'ENGLISH';
-                document.getElementById('backWord').textContent = item.word || '';
-                document.getElementById('backTrans').textContent = item.trans || '';
-                document.getElementById('backTrans').style.display = item.trans ? 'block' : 'none';
-                document.getElementById('backExample').textContent = item.example || '';
+function ans(ok) {
+  res.push({ id: cards[idx].id, known: ok });
+  wrap.style.transition = "transform 0.3s, opacity 0.3s";
+  wrap.style.transform = `translateX(${ok ? window.innerWidth : -window.innerWidth}px) rotate(${ok ? 20 : -20}deg)`;
+  wrap.style.opacity = "0";
+  setTimeout(() => { idx++; render(); }, 250);
+}
+
+render();
+</script>
+</body>
+</html>
