@@ -70,10 +70,9 @@ function dec(b) {
   return new TextDecoder("utf-8").decode(arr);
 }
 function load() {
-  const raw = (location.hash ? location.hash.slice(1) : "") || (location.search ? location.search.slice(1) : "");
-  const d = new URLSearchParams(raw).get("data");
+  const d = new URLSearchParams(location.search).get("d");
   if (d) { try { const p = JSON.parse(dec(d)); if (Array.isArray(p) && p.length) return p; } catch (e) {} }
-  return [{ i: "t1", w: "Ошибка загрузки", t: "Проверьте ссылку", e: "" }];
+  return [{ i: "t1", w: "Нет данных в ссылке", t: "Проверьте параметр ?d=", e: "" }];
 }
 const cards = load();
 let idx = 0, flip = false, ru = false, res = [];
