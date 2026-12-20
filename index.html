@@ -1,10 +1,107 @@
-<!DOCTYPE html>
+~/flashcard_bot/venv/bin/python -c '
+import pathlib, subprocess
+
+bot_p = pathlib.Path.home() / "flashcard_bot" / "bot.py"
+src = bot_p.read_text(encoding="utf-8")
+
+cut = src.find("# --- MINI APP PATCH ---")
+if cut != -1:
+    src = src[:cut]
+
+patch = """# --- MINI APP PATCH ---
+import base64 as _b64, json as _json
+from telegram import KeyboardButton as _KB, ReplyKeyboardMarkup as _RKM, ReplyKeyboardRemove as _RKR, WebAppInfo as _WAI
+from telegram.ext import MessageHandler as _MH, filters as _flt
+
+WEBAPP_URL = "https://" + "ynicname.github.io/cards/"
+
+def _get_batch(user, force=False):
+    pool_map = {c["id"]: c for c in pool(user)}
+    now = int(time.time())
+    rows = sorted(progress_rows(user["user_id"]), key=lambda r: r["due"])
+    batch = []
+    for r in rows:
+        if r["card_id"] in pool_map and (r["due"] <= now or (force and r["box"] == 1)):
+            batch.append(pool_map[r["card_id"]])
+    avail = max(0, user["daily_new"] - user["new_today"])
+    if avail > 0:
+        seen = {r["card_id"] for r in rows}
+        added = 0
+        for c in pool(user):
+            if c["id"] not in seen:
+                batch.append(c)
+                added += 1
+                if added >= avail:
+                    break
+    random.shuffle(batch)
+    return batch[:40]
+
+async def send_next(update, force=False):
+    u = update.effective_user
+    user = get_user(u.id, update.effective_chat.id)
+    batch = _get_batch(user, force=force)
+    if not batch:
+        wait = next_wait(user)
+        msg = "На сейчас всё! " + (f"Следующая карточка вернётся через {fmt_wait(wait)}." if wait else "Раздел пройден.")
+        kb = Markup([[Btn("Повторить ошибки сейчас", callback_data="learn:force")], [Btn("Меню", callback_data="menu")]])
+        await out(update, msg, kb)
+        return
+    payload = []
+    for c in batch:
+        d = user["direction"]
+        if d == "mix":
+            d = random.choice(["en", "ru"])
+        w, tr = (c["ru"], c["en"]) if d == "ru" else (c["en"], c["ru"])
+        payload.append({"i": c["id"], "w": w, "t": tr, "e": SECTIONS[c["sec"]]})
+    raw = _json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    b64 = _b64.b64encode(raw.encode("utf-8")).decode("utf-8")
+    url = f"{WEBAPP_URL}#data={b64}"
+    kb = _RKM([[_KB(text=f"🗂 Открыть колоду ({len(batch)} карт.)", web_app=_WAI(url=url))]], resize_keyboard=True, one_time_keyboard=True)
+    await update.effective_message.reply_text(f"Собрана колода: <b>{len(batch)} карт.</b>\\nНажмите на кнопку внизу экрана 👇", parse_mode=ParseMode.HTML, reply_markup=kb)
+
+@guard
+async def _on_webapp_data(update, ctx):
+    uid = update.effective_user.id
+    get_user(uid, update.effective_chat.id)
+    try:
+        results = _json.loads(update.effective_message.web_app_data.data)
+    except Exception:
+        await update.effective_message.reply_text("Ошибка данных.", reply_markup=_RKR())
+        return
+    ok_cnt = rep_cnt = 0
+    for item in results:
+        cid = item.get("i") or item.get("id")
+        if cid in BY_ID:
+            if item.get("k") or item.get("known"):
+                record(uid, cid, 1)
+                ok_cnt += 1
+            else:
+                record(uid, cid, 0)
+                rep_cnt += 1
+    user = get_user(uid)
+    c = counts(user)
+    await update.effective_message.reply_text(f"✅ Колода пройдена! Знаю: <b>{ok_cnt}</b> · На повтор: <b>{rep_cnt}</b>\\nОсталось: <b>{c[\x27due\x27]}</b> · новых: <b>{c[\x27new_left\x27]}</b>", parse_mode=ParseMode.HTML, reply_markup=_RKR())
+    await send_menu(update, user)
+
+_orig_build_app = build_app
+def build_app(token):
+    app = _orig_build_app(token)
+    app.add_handler(_MH(_flt.StatusUpdate.WEB_APP_DATA, _on_webapp_data))
+    log.info("MINI_APP_READY: %s", WEBAPP_URL)
+    return app
+"""
+
+src = src.replace("if __name__ == \"__main__\":", patch + "\nif __name__ == \"__main__\":")
+bot_p.write_text(src, encoding="utf-8")
+
+tg_js = "https://" + "telegram.org/js/telegram-web-app.js"
+html_code = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Flashcards</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="TG_SCRIPT_URL"></script>
 <style>
 :root {
   --bg: var(--tg-theme-bg-color, #18222d);
@@ -95,7 +192,7 @@ function loadCards() {
       if (Array.isArray(p) && p.length) return p;
     } catch (e) {}
   }
-  return [{ id: "t1", word: "Substantial", translation: "Существенный", example: "Тестовая карточка" }];
+  return [{ i: "t1", w: "Ошибка загрузки колоды", t: "Проверьте ссылку", e: "" }];
 }
 
 const cards = loadCards();
@@ -103,79 +200,3 @@ let idx = 0, flipped = false, ruFirst = false, res = [];
 const wrap = document.getElementById("wrap"), inner = document.getElementById("inner");
 
 function fill(it) {
-  document.getElementById("fTag").textContent = ruFirst ? "РУССКИЙ" : "ENGLISH";
-  document.getElementById("fWord").textContent = ruFirst ? it.translation : it.word;
-  document.getElementById("bTag").textContent = ruFirst ? "ENGLISH" : "ПЕРЕВОД";
-  document.getElementById("bWord").textContent = ruFirst ? it.word : it.translation;
-  document.getElementById("bEx").textContent = it.example || "";
-}
-
-function toggleDir() {
-  ruFirst = !ruFirst;
-  document.getElementById("mBtn").textContent = ruFirst ? "RU → EN" : "EN → RU";
-  flipped = false; inner.classList.remove("flip");
-  if (idx < cards.length) fill(cards[idx]);
-}
-
-function finishSession() {
-  document.getElementById("pBar").style.width = "100%";
-  wrap.style.display = "none"; document.getElementById("ctrls").style.display = "none";
-  document.getElementById("done").style.display = "block";
-  document.getElementById("sTxt").textContent = "Сохранено карточек: " + res.length;
-  if (tg) tg.sendData(JSON.stringify(res));
-}
-
-function undo() {
-  if (idx > 0 && res.length > 0) {
-    res.pop();
-    idx--;
-    render();
-  }
-}
-
-function render() {
-  document.getElementById("undoBtn").style.display = (idx > 0) ? "block" : "none";
-  if (idx >= cards.length) {
-    finishSession();
-    return;
-  }
-  flipped = false; inner.classList.remove("flip");
-  wrap.style.transition = "none"; wrap.style.transform = "translateX(0) rotate(0)"; wrap.style.opacity = "1";
-  fill(cards[idx]);
-  document.getElementById("cnt").textContent = (idx + 1) + " / " + cards.length;
-  document.getElementById("pBar").style.width = (idx / cards.length * 100) + "%";
-}
-
-let sx = 0, cx = 0, drag = false, moved = false;
-wrap.addEventListener("pointerdown", e => { sx = e.clientX; cx = 0; drag = true; moved = false; wrap.style.transition = "none"; });
-window.addEventListener("pointermove", e => {
-  if (!drag) return;
-  cx = e.clientX - sx;
-  if (Math.abs(cx) > 8) moved = true;
-  wrap.style.transform = `translateX(${cx}px) rotate(${cx * 0.05}deg)`;
-  const op = Math.min(Math.abs(cx) / 100, 1);
-  document.getElementById("bOk").style.opacity = cx > 0 ? op : 0;
-  document.getElementById("bNo").style.opacity = cx < 0 ? op : 0;
-});
-window.addEventListener("pointerup", () => {
-  if (!drag) return;
-  drag = false;
-  document.getElementById("bOk").style.opacity = 0; document.getElementById("bNo").style.opacity = 0;
-  if (!moved) { flipped = !flipped; inner.classList.toggle("flip", flipped); return; }
-  if (cx > 100) ans(true);
-  else if (cx < -100) ans(false);
-  else { wrap.style.transition = "transform 0.3s"; wrap.style.transform = "translateX(0) rotate(0)"; }
-});
-
-function ans(ok) {
-  res.push({ id: cards[idx].id, known: ok });
-  wrap.style.transition = "transform 0.3s, opacity 0.3s";
-  wrap.style.transform = `translateX(${ok ? window.innerWidth : -window.innerWidth}px) rotate(${ok ? 20 : -20}deg)`;
-  wrap.style.opacity = "0";
-  setTimeout(() => { idx++; render(); }, 250);
-}
-
-render();
-</script>
-</body>
-</html>
