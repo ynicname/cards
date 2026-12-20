@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flashcards</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #18222d);
+            --card-bg: var(--tg-theme-secondary-bg-color, #232e3c);
+            --text-color: var(--tg-theme-text-color, #ffffff);
+            --hint-color: var(--tg-theme-hint-color, #708499);
+            --btn-color: var(--tg-theme-button-color, #5288c1);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 16px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            gap: 12px;
+        }
+
+        .progress-container {
+            flex: 1;
+            height: 8px;
+            background: var(--card-bg);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--btn-color);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .counter {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--hint-color);
+            white-space: nowrap;
+        }
+
+        .mode-btn {
+            background: var(--card-bg);
+            color: var(--btn-color);
+            border: 1px solid rgba(128, 128, 128, 0.25);
+            border-radius: 10px;
+            padding: 6px 12px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .mode-btn:active {
+            opacity: 0.7;
+        }
+
+        .scene {
+            flex: 1;
+            perspective: 1200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .card-wrapper {
+            width: 100%;
+            height: 75%;
+            max-height: 520px;
+            position: relative;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .card-face.back {
+            transform: rotateY(180deg);
+        }
+
+        .lang-tag {
+            position: absolute;
+            top: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--hint-color);
+            text-transform: uppercase;
+        }
+
+        .word {
+            font-size: 38px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 12px;
+            word-break: break-word;
+        }
+
+        .transcription {
+            font-size: 20px;
+            color: var(--hint-color);
+            margin-bottom: 16px;
+        }
+
+        .example {
+            font-size: 19px;
+            line-height: 1.4;
+            color: var(--text-color);
+            opacity: 0.9;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(128, 128, 128, 0.2);
+        }
+
+        .tap-hint {
+            position: absolute;
+            bottom: 20px;
+            font-size: 14px;
+            color: var(--hint-color);
+        }
+
+        .swipe-badge {
+            position: absolute;
+            top: 24px;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 700;
+            opacity: 0;
+            pointer-events: none;
+            text-transform: uppercase;
+            z-index: 10;
+        }
+
+        .badge-know {
+            left: 24px;
+            color: #2ecc71;
+            border: 2px solid #2ecc71;
+            background: rgba(46, 204, 113, 0.1);
+        }
+
+        .badge-repeat {
+            right: 24px;
+            color: #e74c3c;
+            border: 2px solid #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            gap: 16px;
+            padding-top: 16px;
+            padding-bottom: 8px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 16px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-repeat {
+            background: rgba(231, 76, 60, 0.15);
+            color: #e74c3c;
+        }
+
+        .btn-know {
+            background: rgba(46, 204, 113, 0.15);
+            color: #2ecc71;
+        }
+
+        .empty-state {
+            text-align: center;
+            display: none;
+        }
+        .empty-state h2 { font-size: 28px; margin-bottom: 12px; }
+        .empty-state p { font-size: 18px; color: var(--hint-color); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <button class="mode-btn" id="modeBtn" onclick="toggleDirection()">EN → RU</button>
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="counter" id="counter">1 / 1</div>
+    </div>
+
+    <div class="scene">
+        <div class="card-wrapper" id="cardWrapper">
+            <div class="swipe-badge badge-know" id="badgeKnow">Знаю</div>
+            <div class="swipe-badge badge-repeat" id="badgeRepeat">Повторить</div>
+
+            <div class="card-inner" id="cardInner">
+                <div class="card-face front">
+                    <div class="lang-tag" id="frontLang">EN</div>
+                    <div class="word" id="frontWord">Загрузка...</div>
+                    <div class="transcription" id="frontTrans"></div>
+                    <div class="tap-hint">Нажмите, чтобы перевернуть</div>
+                </div>
+
+                <div class="card-face back">
+                    <div class="lang-tag" id="backLang">RU</div>
+                    <div class="word" id="backWord"></div>
+                    <div class="transcription" id="backTrans" style="display: none;"></div>
+                    <div class="example" id="backExample"></div>
+                    <div class="tap-hint">Нажмите еще раз, чтобы вернуть</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="empty-state" id="emptyState">
+            <h2>Тренировка завершена!</h2>
+            <p id="statsText">Вы повторили все карточки на сегодня.</p>
+        </div>
+    </div>
+
+    <div class="controls" id="controls">
+        <button class="btn btn-repeat" onclick="handleAnswer(false)">← Повторить</button>
+        <button class="btn btn-know" onclick="handleAnswer(true)">Знаю →</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        function getCardsFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const encodedData = params.get('data');
+            if (encodedData) {
+                try {
+                    const jsonStr = decodeURIComponent(escape(atob(encodedData)));
+                    return JSON.parse(jsonStr);
+                } catch (e) {
+                    console.error("Ошибка чтения данных из URL:", e);
+                }
+            }
+            return [
+                { id: 1, word: "Substantial", trans: "[səbˈstænʃl]", translation: "Существенный, значительный", example: "We made substantial progress today." },
+                { id: 2, word: "Inevitable", trans: "[ɪnˈevɪtəbl]", translation: "Неизбежный", example: "Change is an inevitable part of life." }
+            ];
+        }
+
+        const cards = getCardsFromUrl();
+        let currentIndex = 0;
+        let isFlipped = false;
+        let isRuFirst = false;
+        let results = [];
+
+        const cardWrapper = document.getElementById('cardWrapper');
+        const cardInner = document.getElementById('cardInner');
+        const progressBar = document.getElementById('progressBar');
+        const counterEl = document.getElementById('counter');
+
+        function fillCardContent(item) {
+            if (!isRuFirst) {
+                document.getElementById('frontLang').textContent = 'ENGLISH';
+                document.getElementById('frontWord').textContent = item.word || '';
+                document.getElementById('frontTrans').textContent = item.trans || '';
+                document.getElementById('frontTrans').style.display = item.trans ? 'block' : 'none';
+
